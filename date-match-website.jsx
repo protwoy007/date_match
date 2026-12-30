@@ -26,6 +26,7 @@ export default function DateMatchWebsite() {
   const [currentView, setCurrentView] = useState('home');
   const [proposals, setProposals] = useState([]);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [formError, setFormError] = useState('');
   
   const [formData, setFormData] = useState({
     date: '',
@@ -60,9 +61,11 @@ export default function DateMatchWebsite() {
 
   const submitProposal = () => {
     if (!formData.date || !formData.time || formData.selectedFoods.length === 0) {
-      alert('Please fill all fields');
+      setFormError('Please fill all fields');
       return;
     }
+
+    setFormError('');
 
     const newProposal = {
       id: Date.now(),
@@ -348,7 +351,7 @@ export default function DateMatchWebsite() {
           </div>
 
           <button 
-            onClick={() => setCurrentStep('confirmation')}
+            onClick={() => { setFormError(''); setCurrentStep('confirmation'); }}
             style={styles.confirmButton}
           >
             Continue →
@@ -389,6 +392,12 @@ export default function DateMatchWebsite() {
                   <p style={styles.confirmValue}>{formData.selectedFoods.map(f => f.name).join(' & ')}</p>
                 </div>
               </div>
+
+              {formError && (
+                <p style={{ color: '#8B4789', textAlign: 'center', fontWeight: 'bold', marginBottom: '12px' }}>
+                  {formError}
+                </p>
+              )}
 
               <button 
                 onClick={submitProposal}
@@ -863,387 +872,5 @@ const styles = {
     width: '100%',
     height: '100%',
     pointerEvents: 'none'
-  }
-};
-
-function AnalogClock({ time }) {
-  const [hours, minutes] = time.split(':').map(Number);
-  const hourAngle = (hours % 12) * 30 + minutes * 0.5;
-  const minuteAngle = minutes * 6;
-
-  return (
-    <svg width="150" height="150" viewBox="0 0 150 150" style={{filter: 'drop-shadow(0 2px 8px rgba(0,0,0,0.1))'}}>
-      <circle cx="75" cy="75" r="70" fill="white" stroke="#FFB6D9" strokeWidth="2"/>
-      
-      {[12, 3, 6, 9].map((num, i) => {
-        const angle = (i * 90 - 90) * (Math.PI / 180);
-        const x = 75 + 55 * Math.cos(angle);
-        const y = 75 + 55 * Math.sin(angle);
-        return <text key={num} x={x} y={y} textAnchor="middle" dominantBaseline="middle" fontSize="14" fontWeight="bold" fill="#FD8BC0">{num}</text>;
-      })}
-
-      <line x1="75" y1="75" x2="75" y2="30" stroke="#FD8BC0" strokeWidth="3" strokeLinecap="round" style={{transform: `rotate(${hourAngle}deg)`, transformOrigin: '75px 75px'}} />
-      <line x1="75" y1="75" x2="75" y2="20" stroke="#FFB6D9" strokeWidth="2" strokeLinecap="round" style={{transform: `rotate(${minuteAngle}deg)`, transformOrigin: '75px 75px'}} />
-      <circle cx="75" cy="75" r="5" fill="#FD8BC0"/>
-    </svg>
-  );
-}
-
-function Confetti() {
-  return (
-    <div style={styles.confettiContainer}>
-      {Array.from({length: 30}).map((_, i) => (
-        <div
-          key={i}
-          style={{
-            position: 'absolute',
-            left: Math.random() * 100 + '%',
-            top: -10,
-            width: 10,
-            height: 10,
-            background: ['#FFB6D9', '#FD8BC0', '#FFD700', '#FF69B4'][Math.floor(Math.random() * 4)],
-            borderRadius: '50%',
-            animation: `fall ${2 + Math.random() * 1}s linear forwards`,
-            opacity: 0.8
-          }}
-        />
-      ))}
-      <style>{`
-        @keyframes fall {
-          to {
-            transform: translateY(100vh) rotate(360deg);
-            opacity: 0;
-          }
-        }
-      `}</style>
-    </div>
-  );
-}
-
-const styles = {
-  container: {
-    minHeight: '100vh',
-    background: 'linear-gradient(135deg, #FFF0F5 0%, #FFE4E1 100%)',
-    padding: '20px',
-    fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif"
-  },
-  homeContent: {
-    textAlign: 'center',
-    maxWidth: '500px',
-    margin: '80px auto 0'
-  },
-  logo: {
-    fontSize: '80px',
-    marginBottom: '20px',
-    animation: 'pulse 2s ease-in-out infinite'
-  },
-  title: {
-    fontSize: '48px',
-    color: '#FD8BC0',
-    marginBottom: '10px',
-    fontWeight: 'bold'
-  },
-  subtitle: {
-    fontSize: '18px',
-    color: '#999',
-    marginBottom: '60px'
-  },
-  roleSelection: {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: '20px'
-  },
-  roleButton: {
-    padding: '20px',
-    borderRadius: '15px',
-    border: 'none',
-    fontSize: '18px',
-    fontWeight: 'bold',
-    color: 'white',
-    cursor: 'pointer',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: '12px',
-    transition: 'transform 0.3s, box-shadow 0.3s',
-    boxShadow: '0 5px 15px rgba(0,0,0,0.1)'
-  },
-  roleIcon: {
-    fontSize: '32px'
-  },
-  responseNotification: {
-    background: '#FFB6D9',
-    color: 'white',
-    padding: '15px',
-    borderRadius: '8px',
-    textAlign: 'center',
-    marginBottom: '20px',
-    fontSize: '16px',
-    fontWeight: 'bold'
-  },
-  responseButtons: {
-    display: 'flex',
-    gap: '10px',
-    marginTop: '15px'
-  },
-  yesButton: {
-    flex: 1,
-    padding: '12px',
-    background: 'linear-gradient(135deg, #00D084 0%, #00B873 100%)',
-    border: 'none',
-    borderRadius: '8px',
-    color: 'white',
-    fontWeight: 'bold',
-    cursor: 'pointer',
-    fontSize: '14px',
-    transition: 'transform 0.2s'
-  },
-  noButton: {
-    flex: 1,
-    padding: '12px',
-    background: 'linear-gradient(135deg, #E74C3C 0%, #C0392B 100%)',
-    border: 'none',
-    borderRadius: '8px',
-    color: 'white',
-    fontWeight: 'bold',
-    cursor: 'pointer',
-    fontSize: '14px',
-    transition: 'transform 0.2s'
-  },
-  proposalDetails: {
-    background: '#FFF8FC',
-    padding: '15px',
-    borderRadius: '8px',
-    marginBottom: '15px'
-  },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: '30px'
-  },
-  pageTitle: {
-    fontSize: '32px',
-    color: '#FD8BC0',
-    margin: 0
-  },
-  logoutBtn: {
-    padding: '10px 20px',
-    background: '#FFB6D9',
-    border: 'none',
-    borderRadius: '25px',
-    cursor: 'pointer',
-    fontWeight: 'bold',
-    color: '#fff'
-  },
-  dashboardContent: {
-    maxWidth: '800px',
-    margin: '0 auto'
-  },
-  mainButton: {
-    width: '100%',
-    padding: '25px',
-    background: 'linear-gradient(135deg, #FFB6D9 0%, #FD8BC0 100%)',
-    border: 'none',
-    borderRadius: '15px',
-    fontSize: '20px',
-    fontWeight: 'bold',
-    color: 'white',
-    cursor: 'pointer',
-    marginBottom: '30px',
-    boxShadow: '0 8px 20px rgba(253, 139, 192, 0.3)',
-    transition: 'transform 0.3s'
-  },
-  proposalsSection: {
-    marginBottom: '30px'
-  },
-  sectionTitle: {
-    fontSize: '20px',
-    color: '#FD8BC0',
-    marginBottom: '15px',
-    fontWeight: 'bold'
-  },
-  proposalCard: {
-    background: 'white',
-    borderRadius: '12px',
-    padding: '15px',
-    marginBottom: '15px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
-    border: '1px solid #FFE4E1'
-  },
-  proposalHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    marginBottom: '10px',
-    fontSize: '12px',
-    color: '#999'
-  },
-  proposalFrom: {
-    fontWeight: 'bold'
-  },
-  proposalTime: {
-    fontSize: '11px'
-  },
-  statusBadge: {
-    display: 'inline-block',
-    background: '#FFB6D9',
-    color: 'white',
-    padding: '5px 12px',
-    borderRadius: '20px',
-    fontSize: '12px',
-    marginTop: '10px'
-  },
-  emptyText: {
-    color: '#999',
-    fontStyle: 'italic'
-  },
-  foodManagement: {
-    background: 'white',
-    borderRadius: '12px',
-    padding: '20px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-  },
-  foodList: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '10px',
-    marginBottom: '15px'
-  },
-  foodItem: {
-    background: '#FFF0F5',
-    border: '1px solid #FFB6D9',
-    borderRadius: '20px',
-    padding: '8px 15px',
-    display: 'flex',
-    alignItems: 'center',
-    gap: '10px',
-    fontSize: '14px'
-  },
-  deleteBtn: {
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    fontSize: '18px',
-    color: '#FD8BC0'
-  },
-  addFoodForm: {
-    display: 'flex',
-    gap: '10px'
-  },
-  input: {
-    flex: 1,
-    padding: '10px 15px',
-    border: '1px solid #FFB6D9',
-    borderRadius: '8px',
-    fontSize: '14px'
-  },
-  addBtn: {
-    padding: '10px 20px',
-    background: '#FFB6D9',
-    border: 'none',
-    borderRadius: '8px',
-    cursor: 'pointer',
-    fontWeight: 'bold',
-    color: 'white'
-  },
-  proposalWrapper: {
-    maxWidth: '600px',
-    margin: '20px auto'
-  },
-  backBtn: {
-    background: 'none',
-    border: 'none',
-    fontSize: '16px',
-    cursor: 'pointer',
-    color: '#FD8BC0',
-    marginBottom: '20px',
-    fontWeight: 'bold'
-  },
-  proposalTitle: {
-    fontSize: '28px',
-    color: '#FD8BC0',
-    marginBottom: '25px',
-    textAlign: 'center'
-  },
-  formSection: {
-    marginBottom: '25px'
-  },
-  label: {
-    display: 'block',
-    marginBottom: '10px',
-    fontWeight: 'bold',
-    color: '#333'
-  },
-  timeSection: {
-    marginBottom: '25px'
-  },
-  timeRow: {
-    display: 'flex',
-    gap: '20px',
-    alignItems: 'center'
-  },
-  timeInput: {
-    flex: 1
-  },
-  timeDisplay: {
-    fontSize: '24px',
-    fontWeight: 'bold',
-    color: '#FD8BC0',
-    marginTop: '10px',
-    textAlign: 'center'
-  },
-  analogClock: {
-    display: 'flex',
-    justifyContent: 'center'
-  },
-  foodGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))',
-    gap: '10px'
-  },
-  foodButton: {
-    padding: '12px 15px',
-    borderRadius: '8px',
-    border: '2px solid #FFB6D9',
-    background: '#FFF0F5',
-    cursor: 'pointer',
-    fontWeight: 'bold',
-    transition: 'all 0.3s',
-    fontSize: '14px'
-  },
-  textarea: {
-    width: '100%',
-    padding: '12px',
-    border: '1px solid #FFB6D9',
-    borderRadius: '8px',
-    fontSize: '14px',
-    minHeight: '100px',
-    fontFamily: 'inherit',
-    boxSizing: 'border-box'
-  },
-  confirmButton: {
-    width: '100%',
-    padding: '18px',
-    background: 'linear-gradient(135deg, #FFB6D9 0%, #FD8BC0 100%)',
-    border: 'none',
-    borderRadius: '12px',
-    fontSize: '18px',
-    fontWeight: 'bold',
-    color: 'white',
-    cursor: 'pointer',
-    boxShadow: '0 8px 20px rgba(253, 139, 192, 0.3)',
-    transition: 'transform 0.3s'
-  },
-  confettiContainer: {
-    position: 'fixed',
-    top: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-    pointerEvents: 'none'
-  },
-  confettiMessage: {
-    textAlign: 'center',
-    padding: '60px 20px'
   }
 };
