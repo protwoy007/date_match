@@ -10,13 +10,11 @@ import {
   UtensilsCrossed,
   Gift,
   Heart,
-  Music,
   MessageCircle,
   Check,
   Download,
   RotateCcw,
-  Lock,
-  User
+  Lock
 } from 'lucide-react';
 import { HERO_IMAGE, VIBE_IMAGES } from './assetsMap.js';
 import { DEFAULT_PORTAL_CONFIG, getAmbientMoodForTime } from './defaultConfig.js';
@@ -162,7 +160,7 @@ export default function App() {
     }
   };
 
-  // Gentle auto-advance on single-tap steps so cards feel alive ("one disappears, next appears")
+  // Gentle auto-advance on single-tap steps so she sees her pick glow before the card swaps away
   const quickTapAdvance = () => {
     if (config.autoAdvance) {
       clearAutoAdvance();
@@ -170,7 +168,7 @@ export default function App() {
         autoAdvanceRef.current = null;
         setDirection(1);
         setStepIdx(prev => Math.min(prev + 1, steps.length - 1));
-      }, 240);
+      }, 320);
     }
   };
 
@@ -195,7 +193,7 @@ export default function App() {
       .map(e => e.label);
 
     const payload = {
-      guestName: draft.guestName.trim() || 'My Special Person',
+      guestName: 'Our Evening',
       date: draft.date,
       backupDate: draft.backupDate,
       time: draft.time || '20:30',
@@ -204,7 +202,7 @@ export default function App() {
       foods: chosenFoods,
       customFood: draft.customFood.trim(),
       extras: chosenExtras,
-      song: draft.song.trim(),
+      song: '',
       note: draft.note.trim()
     };
 
@@ -265,25 +263,55 @@ export default function App() {
     }));
   };
 
-  // Sequential card transition variants ("one gently disappears as next appears")
+  // Unmistakable horizontal card-swap transition ("one sweeps out, next glides in")
   const cardVariants = {
     initial: (dir) => ({
       opacity: 0,
-      y: dir >= 0 ? 28 : -20,
-      scale: 0.96
+      x: dir >= 0 ? '42%' : '-42%',
+      rotate: dir >= 0 ? 3 : -3,
+      scale: 0.92,
+      filter: 'blur(6px)'
     }),
+    animate: {
+      opacity: 1,
+      x: '0%',
+      rotate: 0,
+      scale: 1,
+      filter: 'blur(0px)',
+      transition: {
+        duration: 0.48,
+        ease: [0.22, 1, 0.36, 1]
+      }
+    },
+    exit: (dir) => ({
+      opacity: 0,
+      x: dir >= 0 ? '-42%' : '42%',
+      rotate: dir >= 0 ? -3 : 3,
+      scale: 0.92,
+      filter: 'blur(6px)',
+      transition: {
+        duration: 0.32,
+        ease: [0.4, 0, 1, 1]
+      }
+    })
+  };
+
+  const pageSwapVariants = {
+    initial: { opacity: 0, y: 28, scale: 0.95, filter: 'blur(6px)' },
     animate: {
       opacity: 1,
       y: 0,
       scale: 1,
-      transition: { duration: 0.36, ease: [0.16, 1, 0.3, 1] }
+      filter: 'blur(0px)',
+      transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] }
     },
-    exit: (dir) => ({
+    exit: {
       opacity: 0,
-      y: dir >= 0 ? -24 : 24,
-      scale: 0.96,
-      transition: { duration: 0.22, ease: [0.4, 0, 1, 1] }
-    })
+      y: -24,
+      scale: 1.03,
+      filter: 'blur(6px)',
+      transition: { duration: 0.3, ease: [0.4, 0, 1, 1] }
+    }
   };
 
   return (
@@ -365,10 +393,10 @@ export default function App() {
             /* WELCOME — simple, emotional, mobile-perfect card */
             <motion.section
               key="stage-welcome"
-              initial={{ opacity: 0, scale: 0.96, y: 16 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -22 }}
-              transition={{ duration: 0.42, ease: [0.16, 1, 0.3, 1] }}
+              variants={pageSwapVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               className="mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-6 sm:max-w-4xl sm:px-6 sm:py-10"
             >
               <div className="grid grid-cols-1 overflow-hidden rounded-3xl border border-[#C99D6B]/22 bg-[#161115]/90 shadow-[0_28px_80px_rgba(0,0,0,0.5)] sm:grid-cols-2">
@@ -417,10 +445,24 @@ export default function App() {
             </motion.section>
           ) : stage === 'step' ? (
             /* ONE-CARD-AT-A-TIME MOBILE-FIRST FLOW */
-            <section
+            <motion.section
               key="stage-step"
-              className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center px-4 py-6 sm:px-6"
+              variants={pageSwapVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center overflow-x-clip px-4 py-6 sm:px-6"
             >
+              {/* Smooth top progress bar */}
+              <div className="mb-4 h-1 w-full overflow-hidden rounded-full bg-[#F4ECE4]/10">
+                <motion.div
+                  className="h-full origin-left rounded-full bg-gradient-to-r from-[#C99D6B] via-[#DFBD92] to-[#C88289]"
+                  initial={false}
+                  animate={{ scaleX: (stepIdx + 1) / steps.length }}
+                  transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </div>
+
               <AnimatePresence mode="wait" custom={direction} initial={false}>
                 <motion.div
                   key={currentStep.id}
@@ -429,22 +471,33 @@ export default function App() {
                   initial="initial"
                   animate="animate"
                   exit="exit"
+                  style={{ willChange: 'transform, opacity' }}
                   className="rounded-3xl border border-[#F4ECE4]/10 bg-[#161115]/92 p-5 shadow-[0_24px_65px_rgba(0,0,0,0.45)] sm:p-7"
                 >
                   {/* Step icon & short title */}
                   <div className="mb-6 flex flex-col items-center text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C99D6B]/30 bg-[#C99D6B]/10 text-[#DFBD92]">
+                    <motion.div
+                      initial={{ scale: 0.6, opacity: 0 }}
+                      animate={{ scale: 1, opacity: 1 }}
+                      transition={{ delay: 0.08, type: 'spring', stiffness: 360, damping: 20 }}
+                      className="flex h-12 w-12 items-center justify-center rounded-full border border-[#C99D6B]/30 bg-[#C99D6B]/10 text-[#DFBD92]"
+                    >
                       {React.createElement(currentStep.icon, { className: 'h-5 w-5' })}
-                    </div>
-                    <h2 className="font-display mt-3 text-3xl text-[#F4ECE4] sm:text-4xl">
+                    </motion.div>
+                    <motion.h2
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: 0.12, duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                      className="font-display mt-3 text-3xl text-[#F4ECE4] sm:text-4xl"
+                    >
                       {currentStep.id === 'day' && 'Pick a day'}
                       {currentStep.id === 'time' && 'Pick a time'}
                       {currentStep.id === 'vibe' && 'Pick the vibe'}
                       {currentStep.id === 'outfit' && 'What to wear?'}
                       {currentStep.id === 'food' && 'What to eat?'}
                       {currentStep.id === 'extras' && 'Add a little extra'}
-                      {currentStep.id === 'finish' && 'Almost done'}
-                    </h2>
+                      {currentStep.id === 'finish' && 'One little note'}
+                    </motion.h2>
                   </div>
 
                   {/* STEP: DAY */}
@@ -698,12 +751,11 @@ export default function App() {
                     </div>
                   )}
 
-                  {/* STEP: FINISH */}
+                  {/* STEP: FINISH (Only Little Note) */}
                   {currentStep.id === 'finish' && (
-                    <div className="space-y-3.5">
-                      {/* Tiny chosen summary line */}
+                    <div className="space-y-4">
                       {draft.date && (
-                        <div className="mb-2 rounded-xl border border-[#C99D6B]/20 bg-[#C99D6B]/8 px-4 py-3 text-center text-xs text-[#DFBD92] tabular-nums">
+                        <div className="rounded-xl border border-[#C99D6B]/25 bg-[#C99D6B]/10 px-4 py-3 text-center text-xs text-[#DFBD92] tabular-nums">
                           {formatShortDate(draft.date)} · {formatTime12h(draft.time)}
                           {draft.vibeId && visibleVibes.find(v => v.id === draft.vibeId)
                             ? ` · ${visibleVibes.find(v => v.id === draft.vibeId).title}`
@@ -711,41 +763,21 @@ export default function App() {
                         </div>
                       )}
 
-                      <div className="relative">
-                        <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E7E76]" />
-                        <input
-                          type="text"
-                          value={draft.guestName}
-                          onChange={e => setDraft(prev => ({ ...prev, guestName: e.target.value }))}
-                          placeholder="Your name (optional)"
-                          className="min-h-[50px] w-full rounded-xl border border-[#F4ECE4]/14 bg-[#0D0A0C] pl-10 pr-4 text-sm text-[#F4ECE4] placeholder:text-[#8E7E76] focus:border-[#C99D6B] focus:outline-none"
-                        />
-                      </div>
-
-                      {config.showSongField && (
+                      {config.showNoteField !== false ? (
                         <div className="relative">
-                          <Music className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E7E76]" />
-                          <input
-                            type="text"
-                            value={draft.song}
-                            onChange={e => setDraft(prev => ({ ...prev, song: e.target.value }))}
-                            placeholder="One song for us (optional)"
-                            className="min-h-[50px] w-full rounded-xl border border-[#F4ECE4]/14 bg-[#0D0A0C] pl-10 pr-4 text-sm text-[#F4ECE4] placeholder:text-[#8E7E76] focus:border-[#C99D6B] focus:outline-none"
-                          />
-                        </div>
-                      )}
-
-                      {config.showNoteField && (
-                        <div className="relative">
-                          <MessageCircle className="pointer-events-none absolute left-3.5 top-4 h-4 w-4 text-[#8E7E76]" />
+                          <MessageCircle className="pointer-events-none absolute left-4 top-4 h-4 w-4 text-[#C99D6B]" />
                           <textarea
-                            rows={3}
+                            rows={4}
                             value={draft.note}
                             onChange={e => setDraft(prev => ({ ...prev, note: e.target.value }))}
-                            placeholder="A short note for me (optional)"
-                            className="w-full resize-none rounded-xl border border-[#F4ECE4]/14 bg-[#0D0A0C] pl-10 pr-4 py-3 text-sm text-[#F4ECE4] placeholder:text-[#8E7E76] focus:border-[#C99D6B] focus:outline-none"
+                            placeholder="Write a little note (optional)..."
+                            className="w-full resize-none rounded-2xl border border-[#F4ECE4]/14 bg-[#0D0A0C] pl-11 pr-4 py-3.5 text-sm leading-relaxed text-[#F4ECE4] placeholder:text-[#8E7E76] focus:border-[#C99D6B] focus:outline-none"
                           />
                         </div>
+                      ) : (
+                        <p className="py-3 text-center text-sm text-[#B9A9A0]">
+                          Tap below whenever you are ready.
+                        </p>
                       )}
                     </div>
                   )}
@@ -794,15 +826,15 @@ export default function App() {
                   </div>
                 </motion.div>
               </AnimatePresence>
-            </section>
+            </motion.section>
           ) : (
             /* DONE / KEEPSAKE */
             <motion.section
               key="stage-done"
-              initial={{ opacity: 0, scale: 0.96, y: 18 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              variants={pageSwapVariants}
+              initial="initial"
+              animate="animate"
+              exit="exit"
               className="mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-4 py-8 sm:px-6"
             >
               <div className="mb-6 text-center">

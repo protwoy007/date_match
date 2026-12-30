@@ -8,7 +8,7 @@ export const DEFAULT_PORTAL_CONFIG = {
   showBackupDate: false,
   showDressStep: true,
   showExtrasStep: true,
-  showSongField: true,
+  showSongField: false,
   showNoteField: true,
   autoAdvance: true,
   times: [

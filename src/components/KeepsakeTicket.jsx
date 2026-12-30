@@ -46,7 +46,7 @@ export function downloadTicketAsPng(entry) {
 
   ctx.fillStyle = '#B9A9A0';
   ctx.font = '400 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`For ${entry.guestName || 'My Special Person'}`, width / 2, 272);
+  ctx.fillText('For our special night together', width / 2, 272);
 
   // Divider
   ctx.strokeStyle = 'rgba(201,157,107,0.3)';
@@ -68,9 +68,6 @@ export function downloadTicketAsPng(entry) {
 
   if (entry.extras && entry.extras.length > 0) {
     rows.push(['Little Touches', entry.extras.join(', ')]);
-  }
-  if (entry.song) {
-    rows.push(['Song', entry.song]);
   }
 
   let y = 392;
@@ -157,7 +154,7 @@ export default function KeepsakeTicket({ entry, compact = false }) {
             Date Match <span aria-hidden="true">·</span> Evening Keepsake
           </p>
           <h3 className="font-display mt-1 text-3xl text-[#F4ECE4] sm:text-4xl tracking-tight">
-            {entry.guestName || 'My Special Person'}
+            {entry.guestName && entry.guestName !== 'My Special Person' ? entry.guestName : 'Our Evening'}
           </h3>
         </div>
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#C99D6B]/40 bg-[#C99D6B]/10">
@@ -213,13 +210,6 @@ export default function KeepsakeTicket({ entry, compact = false }) {
             <dd className="mt-1 text-sm text-[#F4ECE4] leading-relaxed">
               {entry.extras.join(' · ')}
             </dd>
-          </div>
-        )}
-
-        {entry.song && (
-          <div className="sm:col-span-2">
-            <dt className="text-xs text-[#8E7E76]">Song for the Drive</dt>
-            <dd className="font-display mt-1 text-lg italic text-[#DFBD92]">{entry.song}</dd>
           </div>
         )}
       </dl>

@@ -696,8 +696,7 @@ export default function AdminPortal({ config, onConfigSaved, onBackToGuest }) {
                   { key: 'showDressStep', label: 'Show Outfit step' },
                   { key: 'showExtrasStep', label: 'Show Extras step' },
                   { key: 'showBackupDate', label: 'Show Backup date' },
-                  { key: 'showSongField', label: 'Show Song input' },
-                  { key: 'showNoteField', label: 'Show Note input' }
+                  { key: 'showNoteField', label: 'Show Note box' }
                 ].map(tog => {
                   const on = Boolean(draftConfig[tog.key]);
                   return (
