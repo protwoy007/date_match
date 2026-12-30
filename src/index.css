@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+
+  --color-obsidian: #0D0A0C;
+  --color-velvet: #161115;
+  --color-plum: #1E171C;
+  --color-champagne: #C99D6B;
+  --color-champagne-soft: #DFBD92;
+  --color-rose-muted: #C88289;
+  --color-ivory: #F4ECE4;
+  --color-stone-warm: #B9A9A0;
+  --color-muted-warm: #8E7E76;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #0D0A0C;
+    color: #F4ECE4;
+    font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: rgba(201, 157, 107, 0.3);
+    color: #F4ECE4;
+  }
+
+  button,
+  a,
+  input,
+  textarea,
+  select {
+    outline-color: #C99D6B;
+  }
+}
+
+.font-display {
+  font-family: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle film grain texture overlay using pure CSS SVG turbulence */
+.film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.045'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+}
+
+/* Delicate metallic champagne hairline shimmer */
+@keyframes foilSweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+  }
+}
+
+.foil-sweep::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(244, 236, 228, 0.08),
+    rgba(201, 157, 107, 0.16),
+    rgba(244, 236, 228, 0.08),
+    transparent
+  );
+  transform: translateX(-120%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.foil-sweep:hover::after {
+  animation: foilSweep 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Elegant custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0D0A0C;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 157, 107, 0.25);
+  border-radius: 3px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(201, 157, 107, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .foil-sweep:hover::after {
+    animation: none;
+  }
+}

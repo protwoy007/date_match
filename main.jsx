@@ -1,9 +1,13 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
-import DateMatchWebsite from './date-match-website.jsx';
+import { MotionConfig } from 'framer-motion';
+import './src/index.css';
+import App from './src/App.jsx';
 
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <DateMatchWebsite />
+    <MotionConfig reducedMotion="user">
+      <App />
+    </MotionConfig>
   </React.StrictMode>
 );
