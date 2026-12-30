@@ -575,44 +575,37 @@ export default function App() {
 
                   {/* STEP: TIME */}
                   {currentStep.id === 'time' && (
-                    <div className="space-y-4">
-                      <div className="hidden sm:block">
-                        <TimeDial time={draft.time} moodLabel={ambientMood.label} />
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-5">
+                      <TimeDial
+                        time={draft.time}
+                        onChange={nextTime => setDraft(prev => ({ ...prev, time: nextTime }))}
+                        moodLabel={ambientMood.label}
+                      />
+
+                      <div className="grid grid-cols-2 gap-2.5">
                         {config.times.map(t => {
                           const active = draft.time === t.time;
                           return (
                             <button
                               key={t.id}
                               type="button"
-                              onClick={() => {
-                                setDraft(prev => ({ ...prev, time: t.time }));
-                                quickTapAdvance();
-                              }}
-                              className={`flex min-h-[82px] flex-col items-center justify-center gap-1.5 rounded-2xl border p-3 text-center transition-all active:scale-[0.97] ${
+                              onClick={() => setDraft(prev => ({ ...prev, time: t.time }))}
+                              className={`flex min-h-[54px] items-center justify-between rounded-2xl border px-3.5 transition-all active:scale-[0.97] ${
                                 active
                                   ? 'border-[#C99D6B] bg-[#C99D6B]/18 text-[#F4ECE4]'
                                   : 'border-[#F4ECE4]/10 bg-[#0D0A0C]/70 text-[#F4ECE4] hover:border-[#C99D6B]/40'
                               }`}
                             >
-                              <PortalIcon name={t.icon} className="h-5 w-5 text-[#DFBD92]" />
-                              <span className="text-sm font-medium">{t.label}</span>
-                              <span className="text-xs text-[#B9A9A0] tabular-nums">{formatTime12h(t.time)}</span>
+                              <span className="flex items-center gap-2 text-xs font-medium sm:text-sm">
+                                <PortalIcon name={t.icon} className="h-4 w-4 text-[#DFBD92]" />
+                                {t.label}
+                              </span>
+                              <span className="text-[11px] text-[#B9A9A0] tabular-nums">
+                                {formatTime12h(t.time).replace(':00', '')}
+                              </span>
                             </button>
                           );
                         })}
-                      </div>
-
-                      <div className="flex items-center justify-between rounded-xl border border-[#F4ECE4]/10 bg-[#0D0A0C]/60 px-4 py-2.5">
-                        <span className="text-xs text-[#B9A9A0]">Other time</span>
-                        <input
-                          type="time"
-                          value={draft.time}
-                          onChange={e => setDraft(prev => ({ ...prev, time: e.target.value }))}
-                          aria-label="Custom time"
-                          className="rounded-lg bg-transparent text-sm text-[#DFBD92] focus:outline-none [color-scheme:dark]"
-                        />
                       </div>
                     </div>
                   )}
