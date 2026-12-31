@@ -1,408 +1,177 @@
-import React, { useRef, useState, useCallback, useMemo } from 'react';
-import { motion } from 'framer-motion';
-import { Sun, Moon, RotateCw } from 'lucide-react';
-import { formatTime12h } from '../storage.js';
-
-function getPhasePalette(hours) {
-  if (hours >= 5 && hours < 12) {
-    return {
-      label: 'Morning',
-      arcStart: '#E8B87D',
-      arcEnd: '#F2D6B3',
-      glow: 'rgba(232, 184, 125, 0.28)',
-      handAccent: '#F0CFA0'
-    };
-  }
-  if (hours >= 12 && hours < 17) {
-    return {
-      label: 'Afternoon',
-      arcStart: '#DFA46C',
-      arcEnd: '#F4ECE4',
-      glow: 'rgba(223, 164, 108, 0.26)',
-      handAccent: '#EBC08E'
-    };
-  }
-  if (hours >= 17 && hours < 19) {
-    return {
-      label: 'Sunset',
-      arcStart: '#E08C6A',
-      arcEnd: '#D9A970',
-      glow: 'rgba(224, 140, 106, 0.34)',
-      handAccent: '#E9AE7D'
-    };
-  }
-  if (hours >= 19 && hours < 21) {
-    return {
-      label: 'Candlelight',
-      arcStart: '#C99D6B',
-      arcEnd: '#C88289',
-      glow: 'rgba(201, 157, 107, 0.32)',
-      handAccent: '#DFBD92'
-    };
-  }
-  return {
-    label: 'Late Night',
-    arcStart: '#8FA2C7',
-    arcEnd: '#C99D6B',
-    glow: 'rgba(143, 162, 199, 0.24)',
-    handAccent: '#DFBD92'
-  };
-}
+import React, { useRef, useState, useCallback, useMemo, useEffect } from 'react';
+import { Sun, Moon } from 'lucide-react';
 
 function pad2(n) {
   return String(n).padStart(2, '0');
 }
 
-export default function TimeDial({ time, onChange, moodLabel }) {
-  const svgRef = useRef(null);
-  const draggingModeRef = useRef(null); // 'minute' | 'hour' | null
-  const lastAngleRef = useRef(null);
-  const [draggingMode, setDraggingMode] = useState(null);
-  const [hasDragged, setHasDragged] = useState(false);
+function getPhaseInfo(hours) {
+  if (hours >= 5 && hours < 12) {
+    return { label: 'Morning', glow: 'rgba(235, 196, 138, 0.22)', accent: '#E8C28E' };
+  }
+  if (hours >= 12 && hours < 17) {
+    return { label: 'Afternoon', glow: 'rgba(226, 178, 122, 0.22)', accent: '#E2B27A' };
+  }
+  if (hours >= 17 && hours < 19) {
+    return { label: 'Sunset', glow: 'rgba(224, 146, 106, 0.28)', accent: '#E5A378' };
+  }
+  if (hours >= 19 && hours < 22) {
+    return { label: 'Candlelight', glow: 'rgba(201, 157, 107, 0.26)', accent: '#DFBD92' };
+  }
+  return { label: 'Late Night', glow: 'rgba(148, 168, 212, 0.22)', accent: '#B8C7E8' };
+}
+
+const CX = 140;
+const CY = 140;
+const NUM_RADIUS = 96;
+const HOUR_NUMBERS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+const MINUTE_LABELS = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+
+export default function TimeDial({ time, onChange }) {
+  const dialRef = useRef(null);
+  const draggingRef = useRef(false);
+  const switchTimerRef = useRef(null);
+  const [mode, setMode] = useState('hour'); // 'hour' | 'minute'
+  const [isDragging, setIsDragging] = useState(false);
+
+  useEffect(() => () => {
+    if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current);
+  }, []);
 
   const [hStr, mStr] = (time || '20:30').split(':');
-  const hours = Number.isNaN(Number(hStr)) ? 20 : Number(hStr);
-  const minutes = Number.isNaN(Number(mStr)) ? 30 : Number(mStr);
+  const rawH = Number(hStr);
+  const rawM = Number(mStr);
+  const hours = Number.isNaN(rawH) ? 20 : ((rawH % 24) + 24) % 24;
+  const minutes = Number.isNaN(rawM) ? 30 : ((rawM % 60) + 60) % 60;
   const isPM = hours >= 12;
-  const timeRef = useRef({ hours, minutes });
-  timeRef.current = { hours, minutes };
+  const displayHour12 = hours % 12 === 0 ? 12 : hours % 12;
 
-  const palette = useMemo(() => getPhasePalette(hours), [hours]);
+  const phase = useMemo(() => getPhaseInfo(hours), [hours]);
 
+  // Exact geometric angles in degrees (0 = 12 o'clock, clockwise)
   const hourAngle = (hours % 12) * 30 + minutes * 0.5;
   const minuteAngle = minutes * 6;
+  const activeAngle = mode === 'hour' ? (hours % 12) * 30 : minutes * 6;
 
-  const commitTime = useCallback((nextH, nextM) => {
+  // Selector knob coordinates for active mode
+  const knobRad = ((activeAngle - 90) * Math.PI) / 180;
+  const knobX = CX + NUM_RADIUS * Math.cos(knobRad);
+  const knobY = CY + NUM_RADIUS * Math.sin(knobRad);
+
+  const commit = useCallback((nextH, nextM) => {
     if (!onChange) return;
     const h = ((nextH % 24) + 24) % 24;
     const m = ((nextM % 60) + 60) % 60;
-    timeRef.current = { hours: h, minutes: m };
     onChange(`${pad2(h)}:${pad2(m)}`);
   }, [onChange]);
 
-  const getPointerAngleDeg = (clientX, clientY) => {
-    const svg = svgRef.current;
-    if (!svg) return 0;
-    const rect = svg.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const rad = Math.atan2(clientY - cy, clientX - cx);
-    let deg = (rad * 180) / Math.PI + 90;
+  const computeAngleFromPointer = (clientX, clientY) => {
+    const el = dialRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const x = clientX - (rect.left + rect.width / 2);
+    const y = clientY - (rect.top + rect.height / 2);
+    let deg = (Math.atan2(y, x) * 180) / Math.PI + 90;
     if (deg < 0) deg += 360;
     return deg;
   };
 
-  const getPointerDistRatio = (clientX, clientY) => {
-    const svg = svgRef.current;
-    if (!svg) return 1;
-    const rect = svg.getBoundingClientRect();
-    const cx = rect.left + rect.width / 2;
-    const cy = rect.top + rect.height / 2;
-    const radius = Math.min(rect.width, rect.height) / 2;
-    return Math.hypot(clientX - cx, clientY - cy) / Math.max(radius, 1);
-  };
-
-  const applyAngle = useCallback((mode, angleDeg, prevAngleDeg, baseHours, baseMinutes) => {
+  const applyPointerAngle = useCallback((clientX, clientY) => {
+    const deg = computeAngleFromPointer(clientX, clientY);
     if (mode === 'hour') {
-      let h12 = Math.round(angleDeg / 30) % 12;
-      const nextH = isPM ? (h12 === 12 ? 12 : h12 + 12) : h12;
-      commitTime(nextH, baseMinutes);
-      return;
+      const h12 = Math.round(deg / 30) % 12; // 0 = 12, 1..11
+      const nextH = isPM ? h12 + 12 : h12;
+      commit(nextH, minutes);
+    } else {
+      // Snap to 1-minute steps near exact dragging, or smooth feel
+      const snapped = Math.round(deg / 6) % 60;
+      commit(hours, snapped);
     }
-
-    // Minute mode: smooth 5-min snap with seamless 12 o'clock rollover
-    const rawMin = Math.round(angleDeg / 6 / 5) * 5;
-    const snappedMin = rawMin === 60 ? 0 : rawMin;
-
-    let nextH = baseHours;
-    if (prevAngleDeg !== null) {
-      const delta = angleDeg - prevAngleDeg;
-      if (delta < -180) {
-        nextH = (baseHours + 1) % 24;
-      } else if (delta > 180) {
-        nextH = (baseHours + 23) % 24;
-      }
-    }
-    commitTime(nextH, snappedMin);
-  }, [commitTime, isPM]);
+  }, [mode, isPM, hours, minutes, commit]);
 
   const handlePointerDown = (e) => {
     if (!onChange) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const angle = getPointerAngleDeg(e.clientX, e.clientY);
-    const dist = getPointerDistRatio(e.clientX, e.clientY);
-    const mode = dist < 0.56 ? 'hour' : 'minute';
-
-    draggingModeRef.current = mode;
-    lastAngleRef.current = angle;
-    setDraggingMode(mode);
-    setHasDragged(true);
-    applyAngle(mode, angle, null, timeRef.current.hours, timeRef.current.minutes);
+    draggingRef.current = true;
+    setIsDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors on synthetic events
+    }
+    applyPointerAngle(e.clientX, e.clientY);
   };
 
   const handlePointerMove = (e) => {
-    const mode = draggingModeRef.current;
-    if (!mode) return;
-    const angle = getPointerAngleDeg(e.clientX, e.clientY);
-    applyAngle(mode, angle, lastAngleRef.current, timeRef.current.hours, timeRef.current.minutes);
-    lastAngleRef.current = angle;
+    if (!draggingRef.current) return;
+    applyPointerAngle(e.clientX, e.clientY);
   };
 
   const handlePointerUp = (e) => {
-    if (!draggingModeRef.current) return;
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    setIsDragging(false);
     try {
       e.currentTarget.releasePointerCapture(e.pointerId);
     } catch {
       // Ignore release errors
     }
-    draggingModeRef.current = null;
-    lastAngleRef.current = null;
-    setDraggingMode(null);
+    // Effortless Material-style flow: picking hour smoothly opens minute dial
+    if (mode === 'hour') {
+      if (switchTimerRef.current) window.clearTimeout(switchTimerRef.current);
+      switchTimerRef.current = window.setTimeout(() => {
+        switchTimerRef.current = null;
+        setMode('minute');
+      }, 180);
+    }
   };
 
-  const togglePeriod = (targetPM) => {
-    if (targetPM === isPM) return;
-    const nextH = targetPM ? (hours % 12) + 12 : hours % 12;
-    commitTime(nextH, minutes);
+  const setPeriod = (wantPM) => {
+    if (wantPM === isPM) return;
+    commit(wantPM ? (hours % 12) + 12 : hours % 12, minutes);
   };
 
   return (
-    <div className="flex flex-col items-center justify-center">
-      {/* Watch face with ambient mood halo */}
-      <div className="relative flex items-center justify-center">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-4 rounded-full blur-2xl transition-all duration-700"
-          style={{ background: palette.glow }}
-        />
-
-        <svg
-          ref={svgRef}
-          viewBox="0 0 260 260"
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerCancel={handlePointerUp}
-          className="relative h-60 w-60 touch-none select-none cursor-grab active:cursor-grabbing sm:h-64 sm:w-64"
-          aria-label={`Interactive clock set to ${formatTime12h(time)}. Drag the hands to change time.`}
-          role="slider"
-          aria-valuemin={0}
-          aria-valuemax={1439}
-          aria-valuenow={hours * 60 + minutes}
-          aria-valuetext={formatTime12h(time)}
-        >
-          <defs>
-            {/* Outer brushed champagne-gold bezel */}
-            <linearGradient id="watchBezel" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="#EBD2AE" />
-              <stop offset="28%" stopColor="#B88B59" />
-              <stop offset="55%" stopColor="#4A3429" />
-              <stop offset="82%" stopColor="#C99D6B" />
-              <stop offset="100%" stopColor="#F0DAC0" />
-            </linearGradient>
-
-            {/* Inner velvet dial gradient */}
-            <radialGradient id="watchDial" cx="50%" cy="38%" r="65%">
-              <stop offset="0%" stopColor="#261D23" />
-              <stop offset="55%" stopColor="#151014" />
-              <stop offset="100%" stopColor="#090709" />
-            </radialGradient>
-
-            {/* Dynamic phase arc */}
-            <linearGradient id="phaseArc" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor={palette.arcStart} />
-              <stop offset="100%" stopColor={palette.arcEnd} />
-            </linearGradient>
-
-            {/* Subtle glass dome sheen */}
-            <linearGradient id="glassSheen" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor="rgba(255,248,240,0.12)" />
-              <stop offset="42%" stopColor="rgba(255,248,240,0.02)" />
-              <stop offset="43%" stopColor="rgba(255,248,240,0)" />
-              <stop offset="100%" stopColor="rgba(0,0,0,0.18)" />
-            </linearGradient>
-
-            {/* Soft drop shadow for hands */}
-            <filter id="handShadow" x="-30%" y="-30%" width="160%" height="160%">
-              <feDropShadow dx="0" dy="2" stdDeviation="2.2" floodColor="#000000" floodOpacity="0.65" />
-            </filter>
-          </defs>
-
-          {/* Outer crown notch */}
-          <rect x="247" y="121" width="7" height="18" rx="2.5" fill="url(#watchBezel)" opacity="0.9" />
-
-          {/* Brushed metallic bezel */}
-          <circle cx="130" cy="130" r="118" fill="url(#watchBezel)" />
-          <circle cx="130" cy="130" r="113" fill="#0E0A0C" />
-
-          {/* Main deep dial */}
-          <circle cx="130" cy="130" r="109" fill="url(#watchDial)" />
-
-          {/* Concentric guilloché rings */}
-          <circle cx="130" cy="130" r="102" fill="none" stroke="url(#phaseArc)" strokeWidth="2" opacity="0.52" />
-          <circle cx="130" cy="130" r="76" fill="none" stroke="rgba(244,236,228,0.07)" strokeWidth="0.8" />
-          <circle cx="130" cy="130" r="56" fill="none" stroke="rgba(201,157,107,0.12)" strokeWidth="0.7" strokeDasharray="2 4" />
-
-          {/* 60 fine minute ticks */}
-          {Array.from({ length: 60 }).map((_, i) => {
-            const rad = ((i * 6 - 90) * Math.PI) / 180;
-            const isHour = i % 5 === 0;
-            const isCardinal = i % 15 === 0;
-            const innerR = isCardinal ? 88 : isHour ? 92 : 97;
-            const outerR = 100.5;
-            return (
-              <line
-                key={i}
-                x1={130 + innerR * Math.cos(rad)}
-                y1={130 + innerR * Math.sin(rad)}
-                x2={130 + outerR * Math.cos(rad)}
-                y2={130 + outerR * Math.sin(rad)}
-                stroke={
-                  isCardinal
-                    ? palette.handAccent
-                    : isHour
-                      ? 'rgba(244,236,228,0.68)'
-                      : 'rgba(244,236,228,0.18)'
-                }
-                strokeWidth={isCardinal ? 2 : isHour ? 1.4 : 0.7}
-                strokeLinecap="round"
-              />
-            );
-          })}
-
-          {/* All 12 elegant numerals */}
-          {Array.from({ length: 12 }).map((_, i) => {
-            const num = i === 0 ? 12 : i;
-            const rad = ((i * 30 - 90) * Math.PI) / 180;
-            const isCardinal = i % 3 === 0;
-            const x = 130 + 75 * Math.cos(rad);
-            const y = 130 + 75 * Math.sin(rad) + (isCardinal ? 5 : 4);
-            const isCurrentHour = (hours % 12) === i;
-            return (
-              <text
-                key={num}
-                x={x}
-                y={y}
-                textAnchor="middle"
-                fill={isCurrentHour ? '#DFBD92' : isCardinal ? 'rgba(244,236,228,0.92)' : 'rgba(244,236,228,0.46)'}
-                fontSize={isCardinal ? '16' : '11.5'}
-                fontWeight={isCurrentHour ? '600' : '400'}
-                style={{ fontFamily: '"Cormorant Garamond", Georgia, serif' }}
-              >
-                {num}
-              </text>
-            );
-          })}
-
-          {/* Subtle engraved brand mark */}
-          <text
-            x="130"
-            y="168"
-            textAnchor="middle"
-            fill="rgba(201,157,107,0.45)"
-            fontSize="8.5"
-            letterSpacing="2.2"
-            style={{ fontFamily: '"Plus Jakarta Sans", sans-serif' }}
-          >
-            {palette.label.toUpperCase()}
-          </text>
-
-          {/* Hour hand */}
-          <motion.g
-            filter="url(#handShadow)"
-            animate={{ rotate: hourAngle }}
-            transition={
-              draggingMode
-                ? { duration: 0.04 }
-                : { type: 'spring', stiffness: 120, damping: 20 }
-            }
-            style={{ transformOrigin: '130px 130px' }}
-          >
-            {/* Counterweight tail */}
-            <line
-              x1="130"
-              y1="143"
-              x2="130"
-              y2="130"
-              stroke={palette.handAccent}
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-            {/* Sculpted dauphine-style hour blade */}
-            <path
-              d="M130 72 L134 128 L130 133 L126 128 Z"
-              fill={palette.handAccent}
-              stroke="#3B291C"
-              strokeWidth="0.6"
-            />
-            {/* Drag affordance dot on hour hand */}
-            <circle
-              cx="130"
-              cy="86"
-              r={draggingMode === 'hour' ? '3.5' : '2.2'}
-              fill="#0D0A0C"
-              opacity="0.7"
-            />
-          </motion.g>
-
-          {/* Minute hand with draggable glowing bead */}
-          <motion.g
-            filter="url(#handShadow)"
-            animate={{ rotate: minuteAngle }}
-            transition={
-              draggingMode
-                ? { duration: 0.04 }
-                : { type: 'spring', stiffness: 135, damping: 22 }
-            }
-            style={{ transformOrigin: '130px 130px' }}
-          >
-            <line
-              x1="130"
-              y1="146"
-              x2="130"
-              y2="130"
-              stroke="#F4ECE4"
-              strokeWidth="2"
-              strokeLinecap="round"
-            />
-            <path
-              d="M130 43 L132.8 128 L130 132 L127.2 128 Z"
-              fill="#F4ECE4"
-            />
-            {/* Glowing interactive handle knob */}
-            <circle
-              cx="130"
-              cy="44"
-              r={draggingMode === 'minute' ? '9' : '6.8'}
-              fill="rgba(201,157,107,0.28)"
-              stroke="#DFBD92"
-              strokeWidth="1.2"
-            />
-            <circle cx="130" cy="44" r="3.2" fill="#F4ECE4" />
-          </motion.g>
-
-          {/* Center rose-gold jeweled cap */}
-          <circle cx="130" cy="130" r="7.5" fill="url(#watchBezel)" />
-          <circle cx="130" cy="130" r="3.2" fill="#171115" />
-          <circle cx="128.8" cy="128.8" r="1.2" fill="#F4ECE4" opacity="0.7" />
-
-          {/* Glass dome sheen */}
-          <circle cx="130" cy="130" r="109" fill="url(#glassSheen)" pointerEvents="none" />
-        </svg>
-      </div>
-
-      {/* Live readout + AM / PM switcher */}
-      <div className="mt-4 flex items-center gap-3">
-        <span className="font-display text-3xl text-[#F4ECE4] tabular-nums tracking-tight sm:text-4xl">
-          {formatTime12h(time).replace(/\s?(AM|PM)$/i, '')}
-        </span>
-
-        <div className="inline-flex items-center gap-0.5 rounded-xl border border-[#F4ECE4]/12 bg-[#0D0A0C] p-1">
+    <div className="flex flex-col items-center">
+      {/* Tappable big digital readout + AM / PM switcher */}
+      <div className="mb-5 flex items-center justify-center gap-3">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={() => togglePeriod(false)}
-            className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-colors ${
-              !isPM ? 'bg-[#C99D6B] text-[#120D0B]' : 'text-[#8E7E76] hover:text-[#F4ECE4]'
+            onClick={() => setMode('hour')}
+            aria-label="Select hour"
+            className={`min-h-[54px] min-w-[60px] rounded-2xl border px-3 font-display text-4xl leading-none tabular-nums transition-all ${
+              mode === 'hour'
+                ? 'border-[#C99D6B] bg-[#C99D6B]/18 text-[#F4ECE4] shadow-[0_0_24px_rgba(201,157,107,0.18)]'
+                : 'border-[#F4ECE4]/12 bg-[#0D0A0C]/80 text-[#B9A9A0] hover:border-[#F4ECE4]/25 hover:text-[#F4ECE4]'
+            }`}
+          >
+            {pad2(displayHour12)}
+          </button>
+
+          <span className="font-display text-3xl text-[#C99D6B] select-none">:</span>
+
+          <button
+            type="button"
+            onClick={() => setMode('minute')}
+            aria-label="Select minute"
+            className={`min-h-[54px] min-w-[60px] rounded-2xl border px-3 font-display text-4xl leading-none tabular-nums transition-all ${
+              mode === 'minute'
+                ? 'border-[#C99D6B] bg-[#C99D6B]/18 text-[#F4ECE4] shadow-[0_0_24px_rgba(201,157,107,0.18)]'
+                : 'border-[#F4ECE4]/12 bg-[#0D0A0C]/80 text-[#B9A9A0] hover:border-[#F4ECE4]/25 hover:text-[#F4ECE4]'
+            }`}
+          >
+            {pad2(minutes)}
+          </button>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => setPeriod(false)}
+            className={`inline-flex min-h-[25px] items-center justify-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-all ${
+              !isPM
+                ? 'border-[#C99D6B] bg-[#C99D6B] text-[#120D0B]'
+                : 'border-[#F4ECE4]/12 bg-[#0D0A0C]/70 text-[#8E7E76] hover:text-[#F4ECE4]'
             }`}
           >
             <Sun className="h-3 w-3" />
@@ -410,9 +179,11 @@ export default function TimeDial({ time, onChange, moodLabel }) {
           </button>
           <button
             type="button"
-            onClick={() => togglePeriod(true)}
-            className={`inline-flex min-h-[34px] items-center gap-1 rounded-lg px-2.5 text-xs font-medium transition-colors ${
-              isPM ? 'bg-[#C99D6B] text-[#120D0B]' : 'text-[#8E7E76] hover:text-[#F4ECE4]'
+            onClick={() => setPeriod(true)}
+            className={`inline-flex min-h-[25px] items-center justify-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-all ${
+              isPM
+                ? 'border-[#C99D6B] bg-[#C99D6B] text-[#120D0B]'
+                : 'border-[#F4ECE4]/12 bg-[#0D0A0C]/70 text-[#8E7E76] hover:text-[#F4ECE4]'
             }`}
           >
             <Moon className="h-3 w-3" />
@@ -421,15 +192,186 @@ export default function TimeDial({ time, onChange, moodLabel }) {
         </div>
       </div>
 
-      <p className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#B9A9A0]">
-        {!hasDragged ? (
-          <>
-            <RotateCw className="h-3 w-3 text-[#C99D6B]" />
-            <span>Drag the hands to set time</span>
-          </>
-        ) : (
-          <span>{moodLabel || palette.label}</span>
-        )}
+      {/* Crisp interactive analog watch dial */}
+      <div className="relative flex items-center justify-center">
+        {/* Soft mood-colored backlit halo */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-3 rounded-full blur-2xl transition-all duration-500"
+          style={{ background: phase.glow }}
+        />
+
+        <svg
+          ref={dialRef}
+          viewBox="0 0 280 280"
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerUp}
+          className="relative h-[256px] w-[256px] touch-none select-none cursor-pointer sm:h-[272px] sm:w-[272px]"
+          role="slider"
+          aria-label={mode === 'hour' ? 'Drag to pick hour' : 'Drag to pick minute'}
+          aria-valuemin={mode === 'hour' ? 1 : 0}
+          aria-valuemax={mode === 'hour' ? 12 : 59}
+          aria-valuenow={mode === 'hour' ? displayHour12 : minutes}
+        >
+          <defs>
+            <radialGradient id="luxDialSurface" cx="50%" cy="35%" r="68%">
+              <stop offset="0%" stopColor="#1E171D" />
+              <stop offset="70%" stopColor="#110D10" />
+              <stop offset="100%" stopColor="#0A0709" />
+            </radialGradient>
+            <linearGradient id="luxRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#F0D8B4" stopOpacity="0.85" />
+              <stop offset="50%" stopColor="#C99D6B" stopOpacity="0.35" />
+              <stop offset="100%" stopColor="#F0D8B4" stopOpacity="0.7" />
+            </linearGradient>
+          </defs>
+
+          {/* Clean single-line luxury watch ring */}
+          <circle cx={CX} cy={CY} r="130" fill="url(#luxDialSurface)" stroke="url(#luxRing)" strokeWidth="1.5" />
+          <circle cx={CX} cy={CY} r="122" fill="none" stroke="rgba(244,236,228,0.06)" strokeWidth="1" />
+
+          {/* Subtle minute tick ring */}
+          {Array.from({ length: 60 }).map((_, i) => {
+            const rad = ((i * 6 - 90) * Math.PI) / 180;
+            const isMajor = i % 5 === 0;
+            const r1 = isMajor ? 114 : 117.5;
+            const r2 = 121.5;
+            return (
+              <line
+                key={i}
+                x1={CX + r1 * Math.cos(rad)}
+                y1={CY + r1 * Math.sin(rad)}
+                x2={CX + r2 * Math.cos(rad)}
+                y2={CY + r2 * Math.sin(rad)}
+                stroke={isMajor ? 'rgba(223,189,146,0.65)' : 'rgba(244,236,228,0.16)'}
+                strokeWidth={isMajor ? 1.6 : 0.8}
+                strokeLinecap="round"
+              />
+            );
+          })}
+
+          {/* Subtle background reference hand (the inactive watch hand) */}
+          {mode === 'hour' ? (
+            <line
+              x1={CX}
+              y1={CY}
+              x2={CX}
+              y2={CY - 82}
+              transform={`rotate(${minuteAngle} ${CX} ${CY})`}
+              stroke="rgba(244,236,228,0.18)"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+          ) : (
+            <line
+              x1={CX}
+              y1={CY}
+              x2={CX}
+              y2={CY - 58}
+              transform={`rotate(${hourAngle} ${CX} ${CY})`}
+              stroke="rgba(201,157,107,0.28)"
+              strokeWidth="3.5"
+              strokeLinecap="round"
+            />
+          )}
+
+          {/* Active luminous selector arm + circle (always strictly centered on CX, CY!) */}
+          <line
+            x1={CX}
+            y1={CY}
+            x2={knobX}
+            y2={knobY}
+            stroke={phase.accent}
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            style={{ transition: isDragging ? 'none' : 'all 180ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          />
+          <circle
+            cx={knobX}
+            cy={knobY}
+            r="21"
+            fill={phase.accent}
+            opacity="0.96"
+            style={{ transition: isDragging ? 'none' : 'all 180ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          />
+          <circle
+            cx={knobX}
+            cy={knobY}
+            r="25"
+            fill="none"
+            stroke={phase.accent}
+            strokeOpacity="0.28"
+            strokeWidth="1.5"
+            style={{ transition: isDragging ? 'none' : 'all 180ms cubic-bezier(0.22, 1, 0.36, 1)' }}
+          />
+          {/* Small inner dot when selecting an exact non-5 minute */}
+          {mode === 'minute' && minutes % 5 !== 0 && (
+            <circle cx={knobX} cy={knobY} r="3.5" fill="#120D0B" />
+          )}
+
+          {/* Numerals (Hour 1..12 OR Minute 00..55) */}
+          {mode === 'hour'
+            ? HOUR_NUMBERS.map((num, idx) => {
+                const rad = ((idx * 30 - 90) * Math.PI) / 180;
+                const x = CX + NUM_RADIUS * Math.cos(rad);
+                const y = CY + NUM_RADIUS * Math.sin(rad);
+                const selected = displayHour12 === num;
+                return (
+                  <text
+                    key={num}
+                    x={x}
+                    y={y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={selected ? '#120D0B' : 'rgba(244,236,228,0.88)'}
+                    fontSize={selected ? '19' : '16'}
+                    fontWeight={selected ? '600' : '400'}
+                    style={{
+                      fontFamily: '"Cormorant Garamond", Georgia, serif',
+                      pointerEvents: 'none'
+                    }}
+                  >
+                    {num}
+                  </text>
+                );
+              })
+            : MINUTE_LABELS.map((min, idx) => {
+                const rad = ((idx * 30 - 90) * Math.PI) / 180;
+                const x = CX + NUM_RADIUS * Math.cos(rad);
+                const y = CY + NUM_RADIUS * Math.sin(rad);
+                const selected = minutes === min;
+                return (
+                  <text
+                    key={min}
+                    x={x}
+                    y={y}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={selected ? '#120D0B' : 'rgba(244,236,228,0.82)'}
+                    fontSize={selected ? '15' : '13'}
+                    fontWeight={selected ? '600' : '400'}
+                    style={{
+                      fontFamily: '"Plus Jakarta Sans", sans-serif',
+                      fontVariantNumeric: 'tabular-nums',
+                      pointerEvents: 'none'
+                    }}
+                  >
+                    {pad2(min)}
+                  </text>
+                );
+              })}
+
+          {/* Crisp center pin */}
+          <circle cx={CX} cy={CY} r="5.5" fill={phase.accent} />
+          <circle cx={CX} cy={CY} r="2.2" fill="#120D0B" />
+        </svg>
+      </div>
+
+      {/* Tiny clean helper label */}
+      <p className="mt-3 text-xs text-[#B9A9A0]">
+        {mode === 'hour' ? 'Tap or rotate for hour' : 'Tap or rotate for minute'} · {phase.label}
       </p>
     </div>
   );
